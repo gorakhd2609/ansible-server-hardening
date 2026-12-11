@@ -1,10 +1,3 @@
-🔐 Ansible Server Hardening & Security Automation
-
-"Ansible" (https://img.shields.io/badge/Ansible-Automation-EE0000?logo=ansible&logoColor=white)
-"Linux" (https://img.shields.io/badge/Linux-Ubuntu%20%7C%20Debian-FCC624?logo=linux&logoColor=black)
-"Security" (https://img.shields.io/badge/Focus-Server%20Security-blue)
-"License" (https://img.shields.io/badge/License-MIT-green)
-"GitHub Actions" (https://img.shields.io/badge/CI-GitHub%20Actions-2088FF?logo=githubactions&logoColor=white)
 
 An Ansible-based infrastructure automation project designed to scan, harden, and verify the security configuration of Debian/Ubuntu servers.
 
