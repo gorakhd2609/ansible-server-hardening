@@ -1,0 +1,61 @@
+---
+- name: Lynis baseline scan (BEFORE)
+  hosts: all
+  become: true
+  roles:
+    - role: lynis
+      vars:
+        lynis_phase: before
+      tags: [scan]
+
+- name: Apply hardening
+  hosts: all
+  become: true
+  serial: "{{ hardening_batch_size | default(1) }}"
+  pre_tasks:
+    - name: Ensure a supported OS
+      ansible.builtin.assert:
+        that: ansible_facts['os_family'] == 'Debian'
+        fail_msg: "This project supports Debian/Ubuntu only."
+      tags: [always]
+  roles:
+    - { role: ssh_hardening, tags: [ssh] }
+    - { role: firewall, tags: [firewall] }
+    - { role: fail2ban, tags: [fail2ban] }
+    - { role: auditd, tags: [auditd] }
+    - { role: cis_baseline, tags: [cis] }
+
+- name: Lynis verification scan (AFTER)
+  hosts: all
+  become: true
+  roles:
+    - role: lynis
+      vars:
+        lynis_phase: after
+      tags: [scan]
+
+- name: Before/after summary
+  hosts: localhost
+  connection: local
+  become: false
+  gather_facts: false
+  tags: [scan]
+  tasks:
+    - name: Collect scores from every host
+      ansible.builtin.set_fact:
+        lynis_summary: "{{ lynis_summary | default({}) | combine({item: hostvars[item].lynis_scores | default({})}) }}"
+      loop: "{{ groups['all'] }}"
+
+    - name: Write reports/summary.json
+      ansible.builtin.copy:
+        content: "{{ lynis_summary | to_nice_json }}"
+        dest: "{{ playbook_dir }}/reports/summary.json"
+        mode: "0644"
+
+    - name: Show results
+      ansible.builtin.debug:
+        msg: >-
+          {{ item.key }}: hardening index
+          {{ item.value.before.index | default('n/a') }} -> {{ item.value.after.index | default('n/a') }}
+          | warnings {{ item.value.before.warnings | default('n/a') }} -> {{ item.value.after.warnings | default('n/a') }}
+      loop: "{{ lynis_summary | dict2items }}"

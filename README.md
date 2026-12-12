@@ -1,283 +1,63 @@
+# Ansible Server Hardening
 
-An Ansible-based infrastructure automation project designed to scan, harden, and verify the security configuration of Debian/Ubuntu servers.
-
-The project automates essential Linux security configurations and uses Lynis to assess system security before and after hardening.
-
-📌 Project Overview
-
-Managing server security manually across multiple Linux servers can be repetitive and error-prone.
-
-This project uses Ansible to automate common Linux server hardening tasks, improve configuration consistency, and generate security assessment reports.
-
-Main objectives:
-
-- Automate Linux server security configurations.
-- Reduce repetitive manual administration.
-- Apply consistent security baselines across servers.
-- Monitor security improvements using Lynis.
-- Generate automated before-and-after reports.
-
-🏗️ Architecture
-
-The automation follows this workflow:
-
-       Target Linux Servers
-                |
-                v
-        Ansible Controller
-                |
-                v
-        Lynis Scan (Before)
-                |
-                v
-       SSH Hardening
-                |
-                v
-       UFW Firewall Setup
-                |
-                v
-       Fail2ban Protection
-                |
-                v
-       Auditd Configuration
-                |
-                v
-       CIS-Aligned Baseline
-                |
-                v
-        Lynis Scan (After)
-                |
-                v
-       JSON Security Report
-
-🛠️ Technologies Used
-
-Technology| Purpose
-Ansible| Infrastructure automation
-Linux| Target operating system
-Ubuntu / Debian| Supported server platforms
-YAML| Configuration and playbooks
-UFW| Firewall management
-Fail2ban| Brute-force protection
-Auditd| Security event auditing
-Lynis| Security assessment
-GitHub Actions| Automated linting and syntax checks
-
-🔒 Security Features
-
-1. SSH Hardening
-
-- Disables root SSH login.
-- Configures key-based authentication.
-- Applies secure SSH configuration.
-- Validates SSH configuration before applying it.
-- Checks for an authorized key to reduce lockout risk.
-
-2. Firewall Configuration
-
-- Configures UFW.
-- Sets default-deny incoming traffic.
-- Allows required application ports.
-- Enables SSH rate limiting.
-
-3. Fail2ban
-
-- Enables SSH brute-force protection.
-- Configures ban time and retry limits.
-- Automatically manages suspicious login attempts.
-
-4. Auditd Monitoring
-
-- Configures Linux audit rules.
-- Monitors critical system configuration files.
-- Tracks security-related system events.
-- Maintains audit logs.
-
-5. CIS-Aligned Security Baseline
-
-- Applies kernel and network hardening settings.
-- Configures password policies.
-- Restricts insecure legacy components.
-- Sets critical file permissions.
-- Enables automatic security updates.
+![lint](https://github.com/YOUR_GITHUB_USERNAME/ansible-server-hardening/actions/workflows/lint.yml/badge.svg)
+![Ansible](https://img.shields.io/badge/ansible-core-black?logo=ansible)
+![License](https://img.shields.io/badge/license-MIT-blue)
 
-6. Lynis Security Assessment
+One command to **scan, harden and re-scan** a fleet of Debian/Ubuntu servers, with proof of improvement from **Lynis**.
 
-- Performs an initial security assessment.
-- Runs hardening automation.
-- Performs a second assessment.
-- Collects hardening index, warnings, and suggestions.
-- Generates a JSON summary.
+![Architecture preview](docs/architecture-preview.png)\n\n![Dashboard concept preview](docs/dashboard-concept.png)\n\n> The dashboard image is a conceptual portfolio visual, not a deployed application. Actual Lynis score charts are generated only after running the playbook and collecting `reports/summary.json`.
 
-📂 Project Structure
+## What it does
 
-ansible-server-hardening/
-│
-├── .github/
-│   └── workflows/
-│       └── lint.yml
-│
-├── inventory/
-│   └── hosts.ini
-│
-├── group_vars/
-│   └── all.yml
-│
-├── roles/
-│   ├── ssh_hardening/
-│   ├── firewall/
-│   ├── fail2ban/
-│   ├── auditd/
-│   ├── cis_baseline/
-│   └── lynis/
-│
-├── scripts/
-│   └── make_preview.py
-│
-├── reports/
-│
-├── docs/
-│
-├── site.yml
-├── ansible.cfg
-├── requirements.yml
-├── Makefile
-├── README.md
-└── LICENSE
+| Role | Hardening applied |
+|------|-------------------|
+| `ssh_hardening` | Key-only login, no root, modern ciphers/KEX/MACs, `AllowUsers`, timeouts, banner. Config is validated with `sshd -t` and a **lock-out guard** aborts if the connection user has no authorized key |
+| `firewall` | ufw default-deny inbound, rate-limited SSH, allow-list of app ports |
+| `fail2ban` | `sshd` jail (aggressive mode), ufw ban action, tunable ban/find/retry |
+| `auditd` | Rules for identity files, sudoers, SSH config, logins, time changes, mounts, deletions, module loading; optional immutable mode |
+| `cis_baseline` | CIS-aligned sysctl, disabled filesystems/protocols, password policy, file permissions, no core dumps, auto security updates |
+| `lynis` | Runs before and after, parses the hardening index, saves raw reports and `reports/summary.json` |
 
-⚙️ Installation & Setup
+```mermaid
+flowchart LR
+  A[Lynis scan BEFORE] --> B[SSH] --> C[Firewall] --> D[Fail2ban] --> E[auditd] --> F[CIS baseline] --> G[Lynis scan AFTER] --> H[summary.json + preview PNG]
+```
 
-Prerequisites
+## Quick start\n\nReplace `YOUR_GITHUB_USERNAME` in the badge and clone URL after creating your GitHub repository.
 
-- Ansible installed on the control machine.
-- Debian/Ubuntu target servers.
-- SSH connectivity to target servers.
-- Sudo privileges.
-- An SSH public key configured on target servers.
+```bash
+git clone https://github.com/YOUR_GITHUB_USERNAME/ansible-server-hardening && cd ansible-server-hardening
+make deps                                  # installs ansible.posix + community.general
+$EDITOR inventory/hosts.ini group_vars/all.yml   # your servers, keys, open ports
+make check                                 # dry run (no scans)
+make harden                                # scan -> harden -> scan
+make report                                # builds docs/lynis-before-after.png
+```
 
-Step 1: Clone the repository
+Run one piece only: `ansible-playbook site.yml --tags ssh,firewall`.
+Harden two hosts at a time: `-e hardening_batch_size=2`.
 
-git clone https://github.com/YOUR_GITHUB_USERNAME/ansible-server-hardening.git
+## Safety notes
 
-cd ansible-server-hardening
+- **Test on a throwaway VM first.** Keep a second SSH session open during the first run.
+- Add your public key via `ssh_authorized_keys` or make sure it is already installed. The playbook refuses to continue otherwise.
+- Docker/Kubernetes hosts need `net.ipv4.ip_forward: 1`. Override it in `cis_baseline_sysctl`.
+- `auditd_immutable: true` locks audit rules until reboot.
+- A high Lynis score is a useful signal, not proof of security.
 
-Step 2: Install Ansible collections
+## Results
 
-make deps
+Fill in from your own run (`reports/summary.json`):
 
-Or manually:
+| Host | Before | After | Warnings before -> after |
+|------|--------|-------|--------------------------|
+| web01 | _ | _ | _ |
 
-ansible-galaxy collection install -r requirements.yml
+## Ideas to extend
 
-Step 3: Configure inventory
+AIDE file integrity, AppArmor profiles, `rkhunter`, RHEL/Rocky support (firewalld + SELinux), Molecule tests, shipping audit logs to a SIEM.
 
-Edit:
+## License
 
-inventory/hosts.ini
-
-Add your target server IP addresses, SSH username, and private key location.
-
-Step 4: Configure security variables
-
-Edit:
-
-group_vars/all.yml
-
-Configure:
-
-- SSH authorized keys.
-- SSH allowed users.
-- Firewall application ports.
-- Fail2ban settings.
-- Auditd options.
-
-Step 5: Validate the playbook
-
-make syntax
-
-Step 6: Run a dry run
-
-make check
-
-Step 7: Execute hardening
-
-make harden
-
-Step 8: Generate report preview
-
-After a successful run:
-
-make report
-
-The security assessment results are collected in:
-
-reports/summary.json
-
-The visualization script generates:
-
-docs/lynis-before-after.png
-
-📊 Security Assessment
-
-The project collects the following metrics from Lynis:
-
-Metric| Description
-Hardening Index| Overall Lynis hardening score
-Warnings| Security warnings detected
-Suggestions| Recommended improvements
-
-Actual before-and-after results should be added here after running the automation on a test server.
-
-🔄 CI/CD Integration
-
-GitHub Actions is configured to run:
-
-- Ansible playbook syntax checks.
-- Ansible Lint.
-
-The workflow runs automatically on pushes and pull requests.
-
-Workflow configuration:
-
-.github/workflows/lint.yml
-
-⚠️ Important Safety Notes
-
-- Test the automation on a disposable virtual machine before using real servers.
-- Verify SSH key access before disabling password authentication.
-- Keep an alternative server access method available.
-- Review firewall rules before enabling UFW.
-- Docker and Kubernetes servers may require custom network settings.
-- This project provides a security baseline, not a guarantee of complete server security.
-
-🚀 Future Improvements
-
-- Add AIDE file integrity monitoring.
-- Integrate AppArmor security profiles.
-- Add Molecule testing.
-- Extend support to RHEL and Rocky Linux.
-- Integrate centralized security log monitoring.
-- Improve security reporting and visualization.
-
-🎯 Learning Outcomes
-
-Through this project, I explored:
-
-- Linux server administration.
-- Infrastructure automation using Ansible.
-- SSH security and firewall management.
-- Linux security auditing.
-- Security baseline implementation.
-- Automated configuration management.
-- GitHub Actions and CI workflows.
-
-👨‍💻 Author
-
-Gorakh Dorle
-
-GitHub: https://github.com/gorakhd2609
-
----
-
-
-
+MIT
