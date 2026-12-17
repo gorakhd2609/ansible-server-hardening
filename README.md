@@ -1,6 +1,6 @@
 # Ansible Server Hardening
 
-![lint](https://github.com/YOUR_GITHUB_USERNAME/ansible-server-hardening/actions/workflows/lint.yml/badge.svg)
+![lint](https://github.com/gorakhd2609/ansible-server-hardening/actions/workflow/lint.yml/badge.svg)
 ![Ansible](https://img.shields.io/badge/ansible-core-black?logo=ansible)
 ![License](https://img.shields.io/badge/license-MIT-blue)
 
